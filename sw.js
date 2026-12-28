@@ -1,4 +1,4 @@
-const CACHE_NAME = 'midnight-entry-v1';
+const CACHE_NAME = 'midnight-entry-v2';
 const URLS_TO_CACHE = [
   './',
   './index.html',
