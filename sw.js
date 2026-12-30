@@ -1,4 +1,4 @@
-const CACHE_NAME = 'midnight-entry-v3';
+const CACHE_NAME = 'midnight-entry-v4';
 const URLS_TO_CACHE = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const URLS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(URLS_TO_CACHE);
+      // ブラウザのHTTPキャッシュを使わず、サーバーから取得して保存する
+      return cache.addAll(URLS_TO_CACHE.map((url) => new Request(url, { cache: 'reload' })));
     })
   );
   self.skipWaiting();
@@ -35,9 +36,22 @@ self.addEventListener('activate', (event) => {
 
 // リクエストフェッチ処理（ネットワーク優先）
 self.addEventListener('fetch', (event) => {
+  const request = event.request;
+
+  // 自サイトのGET以外はブラウザの通常の動作に任せる
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
-    })
+    // no-cache: 毎回サーバーに更新の有無を確認する
+    fetch(request, { cache: 'no-cache' })
+      .then((response) => {
+        // 取得できた最新版をオフライン用に保存し直す
+        if (response.ok) {
+          const copy = response.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request))
   );
 });
